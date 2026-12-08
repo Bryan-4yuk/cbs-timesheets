@@ -758,6 +758,12 @@ button.pill:hover { filter: brightness(0.96); }
     border: 1px solid var(--border); border-radius: var(--radius-lg); box-shadow: var(--shadow-3);
     padding: .5rem; transform-origin: top right; animation: bell-in 200ms var(--ease);
 }
+/* Phones: the bell sits left of the avatar, so a right-aligned panel ran
+   off the left edge. Pin it to the screen's sides instead. */
+@media (max-width: 40rem) {
+    .bell__panel { position: fixed; left: .75rem; right: .75rem; width: auto;
+                   top: calc(env(safe-area-inset-top, 0px) + 4.4rem); }
+}
 @keyframes bell-in { from { opacity: 0; transform: translateY(-6px) scale(.97); } to { opacity: 1; transform: none; } }
 .bell__head { display: flex; justify-content: space-between; align-items: baseline; padding: .5rem .7rem .6rem; }
 .bell__list { list-style: none; margin: 0; padding: 0; display: grid; gap: .2rem; }
