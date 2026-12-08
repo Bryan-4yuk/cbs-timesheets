@@ -77,8 +77,28 @@ function secure_session_start(): void
 
     ini_set('session.use_strict_mode', '1');   // reject attacker-supplied IDs
     ini_set('session.use_only_cookies', '1');
+    ini_set('session.use_trans_sid', '0');     // never put the ID in a URL
     ini_set('session.cookie_httponly', '1');
     ini_set('session.gc_maxlifetime', (string) (SESSION_IDLE_MINUTES * 60));
+    // One explicit serializer everywhere: the 2026 session CVEs abuse a
+    // mismatch between handlers (CVE-2026-115560).
+    ini_set('session.serialize_handler', 'php');
+
+    // Shared hosting keeps every account's sessions in one shared folder.
+    // Keep ours in a private folder outside public_html instead, so other
+    // accounts on the server can't read or race them (CVE-2026-126714).
+    $docRoot = rtrim(str_replace('\\', '/', (string) ($_SERVER['DOCUMENT_ROOT'] ?? '')), '/');
+    if ($docRoot !== '' && basename($docRoot) === 'public_html') {
+        $dir = dirname($docRoot) . '/cbs_sessions';
+        if (!is_dir($dir)) {
+            @mkdir($dir, 0700, true);
+        }
+        if (is_dir($dir) && is_writable($dir)) {
+            session_save_path($dir);
+            ini_set('session.gc_probability', '1');   // we clean our own folder
+            ini_set('session.gc_divisor', '100');
+        }
+    }
 
     session_start();
 
@@ -176,8 +196,13 @@ function send_security_headers(): void
         return;
     }
 
+    header_remove('X-Powered-By');   // don't advertise the PHP version
     header('X-Content-Type-Options: nosniff');
     header('X-Frame-Options: DENY');
+    if (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') {
+        // Browsers refuse plain http for this site for a year.
+        header('Strict-Transport-Security: max-age=31536000');
+    }
     header('Referrer-Policy: strict-origin-when-cross-origin');
     header('Permissions-Policy: geolocation=(), microphone=(), camera=(), interest-cohort=()');
     header('Cross-Origin-Opener-Policy: same-origin');
@@ -223,17 +248,45 @@ function user_agent(): string
     return substr($_SERVER['HTTP_USER_AGENT'] ?? '', 0, 255);
 }
 
-/** Trimmed POST string, never null. */
+/**
+ * Remove characters no form field ever needs: control characters (tab and
+ * new lines are kept), invalid UTF-8, and the invisible direction overrides
+ * used to disguise text in names.
+ */
+function clean_input(string $v): string
+{
+    if (!mb_check_encoding($v, 'UTF-8')) {
+        $v = mb_convert_encoding($v, 'UTF-8', 'UTF-8');
+    }
+    $v = preg_replace('/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/u', '', $v) ?? '';
+    $v = preg_replace('/[\x{200B}-\x{200F}\x{202A}-\x{202E}\x{2066}-\x{2069}\x{FEFF}]/u', '', $v) ?? '';
+    return trim($v);
+}
+
+/** Cleaned, trimmed POST string, never null. Passwords use $_POST directly. */
 function post(string $key, string $default = ''): string
 {
     $v = $_POST[$key] ?? $default;
-    return is_string($v) ? trim($v) : $default;
+    return is_string($v) ? clean_input($v) : $default;
 }
 
 function get(string $key, string $default = ''): string
 {
     $v = $_GET[$key] ?? $default;
-    return is_string($v) ? trim($v) : $default;
+    return is_string($v) ? clean_input($v) : $default;
+}
+
+/** A password field exactly as typed (not trimmed), or '' if it isn't a string. */
+function post_secret(string $key): string
+{
+    $v = $_POST[$key] ?? '';
+    return is_string($v) ? substr($v, 0, 1000) : '';
+}
+
+/** True when text carries a link or markup: never needed in a name or job title. */
+function has_link_or_markup(string $v): bool
+{
+    return (bool) preg_match('~(https?:|www\.|<|>|\[url|\.(com|net|org|ru|xyz|top|io|info|biz|click|link)\b)~i', $v);
 }
 
 /**
@@ -281,6 +334,13 @@ function login_attempt_record(string $identifier, string $ip, bool $ok): void
          VALUES (:id, :ip, :ok, NOW())'
     );
     $st->execute([':id' => $identifier, ':ip' => $ip, ':ok' => $ok ? 1 : 0]);
+
+    // Now and then, drop records nobody needs (keeps the table small and
+    // stops it holding old email/IP pairs forever).
+    if (random_int(1, 50) === 1) {
+        db()->exec('DELETE FROM login_attempts WHERE attempted_at < NOW() - INTERVAL 90 DAY');
+        db()->exec('DELETE FROM password_resets WHERE expires_at < NOW() - INTERVAL 7 DAY');
+    }
 }
 
 function login_is_locked(string $identifier, string $ip): bool

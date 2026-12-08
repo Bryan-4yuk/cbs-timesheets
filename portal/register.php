@@ -21,6 +21,8 @@ if (is_logged_in()) {
 }
 
 const SIGNUPS_PER_IP_PER_HOUR = 5;
+const MAX_PENDING_SIGNUPS     = 25;   // a flood can't bury the office
+const MIN_FORM_SECONDS        = 4;    // people can't fill this in faster
 
 $errors = [];
 $done   = false;
@@ -33,25 +35,58 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $email    = strtolower(trim(mb_substr(post('email'), 0, 150)));
     $phone    = trim(mb_substr(post('phone'), 0, 30));
     $position = trim(mb_substr(post('position'), 0, 100));
-    $pw       = $_POST['password'] ?? '';
-    $pw2      = $_POST['password_confirm'] ?? '';
+    $pw       = post_secret('password');
+    $pw2      = post_secret('password_confirm');
 
-    // A sign-up form is a spam target: cap it per address per hour.
-    $rl = db()->prepare(
-        "SELECT COUNT(*) FROM audit_logs
-          WHERE action_type = 'auth.register' AND ip_address = :ip
-            AND created_at > (NOW() - INTERVAL 1 HOUR)"
-    );
-    $rl->execute([':ip' => client_ip()]);
-    if ((int) $rl->fetchColumn() >= SIGNUPS_PER_IP_PER_HOUR) {
-        $errors[] = 'Too many accounts were created from this connection. Try again in an hour.';
+    // Bots: a hidden field people never see, and a form filled in faster
+    // than anyone can type. They get the normal "thanks" screen, so they
+    // learn nothing, but no account is made.
+    $startedAt = (int) ($_SESSION['signup_form_at'] ?? 0);
+    if (post('website') !== '' || $startedAt === 0 || time() - $startedAt < MIN_FORM_SECONDS) {
+        audit_log('auth.register_bot', null, ['email' => $email]);
+        $done = true;
     }
 
-    if (mb_strlen($name) < 3 || !str_contains($name, ' ')) {
-        $errors[] = 'Enter your first and last name.';
+    // A sign-up form is a spam target: cap it per address per hour
+    // (attempts on existing emails and bot tries count too).
+    $rl = db()->prepare(
+        "SELECT COUNT(*) FROM audit_logs
+          WHERE action_type IN ('auth.register', 'auth.register_duplicate', 'auth.register_bot')
+            AND ip_address = :ip AND created_at > (NOW() - INTERVAL 1 HOUR)"
+    );
+    $rl->execute([':ip' => client_ip()]);
+    if (!$done && (int) $rl->fetchColumn() >= SIGNUPS_PER_IP_PER_HOUR) {
+        $errors[] = 'Too many accounts were requested from this connection. Try again in an hour.';
+    }
+
+    $pending = (int) db()->query("SELECT COUNT(*) FROM users WHERE account_status = 'pending'")->fetchColumn();
+    if (!$done && $pending >= MAX_PENDING_SIGNUPS) {
+        audit_log('auth.register_paused', null, ['pending' => $pending]);
+        $errors[] = 'New sign-ups are paused while the office catches up. Please call the office.';
+    }
+
+    if (mb_strlen($name) < 3 || !str_contains($name, ' ')
+        || !preg_match("/^[\p{L}\p{M}][\p{L}\p{M}' .-]+$/u", $name)) {
+        $errors[] = 'Enter your first and last name (letters only).';
     }
     if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
         $errors[] = 'Enter a valid email address.';
+    } else {
+        // The domain has to exist and accept mail, or the approval email
+        // could never reach them.
+        $domain = substr(strrchr($email, '@') ?: '', 1);
+        // (If the server can't look anything up, even gmail.com, skip the
+        // check rather than turn every real person away.)
+        if (!checkdnsrr($domain, 'MX') && !checkdnsrr($domain, 'A') && checkdnsrr('gmail.com', 'MX')) {
+            $errors[] = 'That email address does not look real. Check the part after the @.';
+        }
+    }
+    if ($phone !== '' && !preg_match('/^\+?[0-9 ().-]{7,25}$/', $phone)) {
+        $errors[] = 'Enter the phone number with digits only.';
+    }
+    if ($position !== '' && (has_link_or_markup($position)
+        || !preg_match("~^[\p{L}\p{M}\p{N} '&/().,-]+$~u", $position))) {
+        $errors[] = 'Enter your position as plain words, for example Safety Officer.';
     }
     if ($pw !== $pw2) {
         $errors[] = 'The two passwords do not match.';
@@ -95,6 +130,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 
+if (!$done) {
+    $_SESSION['signup_form_at'] = time();   // starts the bot timer
+}
 auth_start('Create an account');
 ?>
     <span class="hazard-rule" aria-hidden="true"></span>
@@ -123,6 +161,12 @@ auth_start('Create an account');
 
     <form method="post" action="register.php" data-guard novalidate>
         <?= csrf_field() ?>
+
+        <!-- Bot trap: hidden from people and screen readers; bots fill it. -->
+        <div style="position:absolute;left:-10000px;width:1px;height:1px;overflow:hidden;" aria-hidden="true">
+            <label for="website">Leave this empty</label>
+            <input type="text" id="website" name="website" value="" tabindex="-1" autocomplete="off">
+        </div>
 
         <div class="field">
             <label for="full_name">Full name</label>

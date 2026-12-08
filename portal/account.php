@@ -19,9 +19,9 @@ $errors = [];
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && post('action') === 'password') {
     csrf_require();
 
-    $current = $_POST['current_password'] ?? '';
-    $new     = $_POST['new_password'] ?? '';
-    $confirm = $_POST['confirm_password'] ?? '';
+    $current = post_secret('current_password');
+    $new     = post_secret('new_password');
+    $confirm = post_secret('confirm_password');
 
     // Re-read the hash: current_user() deliberately does not select it.
     $st = db()->prepare('SELECT password_hash FROM users WHERE id = :id LIMIT 1');

@@ -161,7 +161,9 @@ function auth_login(string $email, string $password): array
 
     // Always run a hash comparison, even when the account does not exist,
     // so response time does not reveal which emails are registered.
-    $hash = $user['password_hash'] ?? '$2y$12$invalidinvalidinvalidinvalidinvalidinvalidinvalidinvalidin';
+    // The fallback is a real cost-12 hash (of a random phrase), so the
+    // check takes the same time as for a real account.
+    $hash = $user['password_hash'] ?? '$2y$12$xxw5x6R1xyufmFP/4RA0luZHLefAFlutelMy13PsldQbgKckji38S';
     $ok   = password_verify($password, $hash);
 
     if (!$user || !$ok) {
@@ -263,8 +265,10 @@ function password_problems(string $pw, string $email = '', string $name = ''): a
     if (mb_strlen($pw) < PASSWORD_MIN_LENGTH) {
         $problems[] = 'Use at least ' . PASSWORD_MIN_LENGTH . ' characters.';
     }
-    if (mb_strlen($pw) > 200) {
-        $problems[] = 'That is longer than 200 characters.';
+    if (strlen($pw) > 72) {
+        // bcrypt only reads the first 72 bytes; longer would give a false
+        // sense of strength.
+        $problems[] = 'Keep it under 72 characters.';
     }
     if (!preg_match('/[A-Za-z]/', $pw) || !preg_match('/[0-9]/', $pw)) {
         $problems[] = 'Include at least one letter and one number.';

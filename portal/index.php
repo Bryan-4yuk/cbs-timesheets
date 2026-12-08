@@ -18,7 +18,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_require();
 
     $email  = post('email');
-    $result = auth_login($email, $_POST['password'] ?? '');
+    $result = auth_login($email, post_secret('password'));
 
     if ($result['ok']) {
         // Only ever resume a path inside this portal.

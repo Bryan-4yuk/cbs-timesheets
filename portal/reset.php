@@ -43,8 +43,8 @@ $done   = false;
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && $row) {
     csrf_require();
 
-    $new     = $_POST['new_password'] ?? '';
-    $confirm = $_POST['confirm_password'] ?? '';
+    $new     = post_secret('new_password');
+    $confirm = post_secret('confirm_password');
 
     if ($new !== $confirm) {
         $errors[] = 'The two passwords do not match.';
