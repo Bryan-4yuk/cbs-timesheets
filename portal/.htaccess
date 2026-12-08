@@ -1,0 +1,89 @@
+# Casey Brown Services — Timesheet Portal
+# Apache configuration. Applies to /portal/ and everything under it.
+
+# ---------------------------------------------------------------------
+# Force HTTPS. Mandatory: service workers do not run over plain HTTP,
+# and this portal transmits credentials and payroll data.
+# ---------------------------------------------------------------------
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    # Both conditions are required. Shared hosting frequently terminates TLS
+    # at a proxy: %{HTTPS} is then "off" on an already-secure request, and
+    # checking it alone produces an infinite redirect that takes the whole
+    # portal down. X-Forwarded-Proto is what the proxy actually sets.
+    RewriteCond %{HTTPS} !=on
+    RewriteCond %{HTTP:X-Forwarded-Proto} !=https
+    RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
+</IfModule>
+
+# ---------------------------------------------------------------------
+# Never list directory contents
+# ---------------------------------------------------------------------
+Options -Indexes
+
+# ---------------------------------------------------------------------
+# Block dotfiles and anything that should never be served
+# ---------------------------------------------------------------------
+<FilesMatch "^\.">
+    <IfModule mod_authz_core.c>
+        Require all denied
+    </IfModule>
+    <IfModule !mod_authz_core.c>
+        Order allow,deny
+        Deny from all
+    </IfModule>
+</FilesMatch>
+
+<FilesMatch "\.(sql|log|md|example\.php|bak|old|ini|sh)$">
+    <IfModule mod_authz_core.c>
+        Require all denied
+    </IfModule>
+    <IfModule !mod_authz_core.c>
+        Order allow,deny
+        Deny from all
+    </IfModule>
+</FilesMatch>
+
+# ---------------------------------------------------------------------
+# Security headers
+# ---------------------------------------------------------------------
+<IfModule mod_headers.c>
+    Header always set X-Content-Type-Options "nosniff"
+    Header always set X-Frame-Options "SAMEORIGIN"
+    Header always set Referrer-Policy "strict-origin-when-cross-origin"
+    Header always set Permissions-Policy "geolocation=(), microphone=(), camera=()"
+
+    # HSTS - only enable once HTTPS is confirmed working sitewide.
+    # Header always set Strict-Transport-Security "max-age=31536000; includeSubDomains"
+
+    # Service worker must be allowed to control the whole /portal/ scope
+    <FilesMatch "sw\.js$">
+        Header set Service-Worker-Allowed "/portal/"
+        Header set Cache-Control "no-cache, must-revalidate"
+    </FilesMatch>
+</IfModule>
+
+# ---------------------------------------------------------------------
+# Never cache authenticated pages
+# ---------------------------------------------------------------------
+<IfModule mod_headers.c>
+    <FilesMatch "\.php$">
+        Header set Cache-Control "no-store, no-cache, must-revalidate, max-age=0"
+    </FilesMatch>
+</IfModule>
+
+# ---------------------------------------------------------------------
+# PWA manifest must be served with the right type
+# ---------------------------------------------------------------------
+<IfModule mod_mime.c>
+    AddType application/manifest+json .webmanifest
+    AddType application/json .json
+</IfModule>
+
+# ---------------------------------------------------------------------
+# Suppress PHP errors in the browser (belt and braces with config.php)
+# ---------------------------------------------------------------------
+<IfModule mod_php.c>
+    php_flag display_errors off
+    php_flag log_errors on
+</IfModule>

@@ -1,0 +1,109 @@
+/* Printable documents: invoice (Letter portrait) and CBS weekly timesheet
+   (Letter landscape). Used by invoice.php and sheet.php. */
+@page invoice { size: 8.5in 11in; margin: 0; }
+@page sheet   { size: 11in 8.5in; margin: 0; }
+
+* { box-sizing: border-box; }
+body { margin: 0; background: #E9E7E1; font-family: Calibri, Carlito, 'Segoe UI', Arial, sans-serif; color: #111;
+       -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+
+/* Screen toolbar */
+.bar { position: sticky; top: 0; z-index: 5; display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; justify-content: space-between;
+       padding: .75rem clamp(1rem, 4vw, 2rem); background: rgba(246,245,241,.85); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+       border-bottom: 1px solid rgba(17,18,20,.08); font-family: 'Archivo', system-ui, sans-serif; }
+.bar b { font-stretch: 112%; font-size: 1.05rem; }
+.bar small { display: block; color: #63666D; font-size: .8rem; }
+.bar .acts { display: flex; gap: .5rem; flex-wrap: wrap; }
+.b { display: inline-flex; align-items: center; gap: .45rem; min-height: 44px; padding: .55rem 1.15rem; border-radius: 999px; font: 700 .95rem 'Archivo', sans-serif;
+     text-decoration: none; cursor: pointer; border: 1.5px solid #D8D6CF; background: #fff; color: #111; }
+.b--p { background: #111214; color: #fff; border-color: #111214; box-shadow: 0 8px 20px rgba(17,18,20,.18); }
+.b--p:hover { background: #23252A; }
+.hint { width: min(100% - 2rem, 8.5in); margin: 1rem auto 0; font: .85rem 'Archivo', sans-serif; color: #63666D; text-align: center; }
+
+.paper { background: #fff; margin: 1.25rem auto; box-shadow: 0 2px 6px rgba(0,0,0,.06), 0 24px 60px rgba(0,0,0,.14); border-radius: 6px; overflow: hidden; }
+.paper--invoice { width: 8.5in; min-height: 11in; page: invoice; }
+.paper--sheet   { width: 11in;  min-height: 8.5in; page: sheet; }
+@media (max-width: 9in) {
+    .stage { overflow-x: auto; padding: 0 1rem; }
+    .paper { margin-inline: 0; }
+}
+
+/* ---------------- Invoice (matches the paper CBS invoice) ------------- */
+.inv { padding: .85in .95in .6in; font-size: 12.5pt; line-height: 1.35; }
+.inv .logo { width: 1.95in; display: block; margin: 0 auto 14px; }
+.inv h1 { color: #c00000; font-size: 20pt; margin: 6px 0 2px; text-align: center; font-family: inherit; }
+.inv .sub { color: #555; text-align: center; font-size: 11pt; }
+.inv .date { text-align: right; font-weight: 700; margin: 28px 0 22px; }
+.inv .party { display: grid; grid-template-columns: .7in 1fr; margin-bottom: 16px; }
+.inv .party b, .inv .lbl { font-weight: 700; }
+.inv .meta { color: #666; margin: 10px 0 6px; }
+.inv table { border-collapse: collapse; width: 100%; }
+.inv .t th, .inv .t td { border: 1px solid #333; padding: 8px; }
+.inv .t th { background: #d9d9d9; text-align: left; font-weight: 700; vertical-align: top; }
+.inv .t .n { text-align: right; }
+.inv .t tr.tot td { background: #d9d9d9; font-weight: 700; }
+.inv .sum { width: 4.55in; margin: 22px 0 0 auto; }
+.inv .sum td { padding: 4px 8px; }
+.inv .sum td:last-child { text-align: right; }
+.inv .sum tr.due td { border-top: 2px solid #111; font-weight: 700; font-size: 14pt; padding-top: 9px; }
+.inv .words { font-weight: 700; margin-top: 26px; }
+.inv .note { color: #555; font-size: 10.5pt; margin-top: 20px; }
+
+/* ---------------- Timesheet (matches CBS_Weekly-Timesheet) ---------- */
+.ts { --ink:#141414; --mute:#5b5b5b; --line:#1d1d1d; --soft:#c9c9c9; --fill:#f1f1f1; --amber:#f39200;
+      padding: .32in .4in .28in; font-family: "Segoe UI", Arial, sans-serif; color: var(--ink); font-size: 8.6pt; }
+.ts header { display: grid; grid-template-columns: 1fr 2.3in 1fr; align-items: center; gap: .2in; }
+.ts .co { font-size: 7.6pt; line-height: 1.45; color: var(--mute); }
+.ts .co b { color: var(--ink); font-size: 8.6pt; letter-spacing: .02em; }
+.ts .lg { text-align: center; }
+.ts .lg img { width: 1.1in; aspect-ratio: 186 / 187; display: block; margin: 0 auto; }
+.ts .formbox { justify-self: end; text-align: right; }
+.ts .formbox h2 { font-size: 17pt; letter-spacing: .08em; font-weight: 800; line-height: 1; margin: 0; }
+.ts .formbox .sub { font-size: 7.6pt; color: var(--mute); margin-top: 3px; letter-spacing: .04em; }
+.ts .formbox .no { margin-top: 7px; font-size: 8pt; }
+.ts .formbox .no span { display: inline-block; width: 1.05in; border-bottom: 1px solid var(--line); text-align: center; }
+.ts .rule { height: 3px; background: var(--ink); margin: 6px 0 0; position: relative; }
+.ts .rule::after { content: ""; position: absolute; left: 50%; transform: translateX(-50%); width: 1.1in; height: 3px; background: var(--amber); }
+.ts .info { display: grid; grid-template-columns: repeat(4, 1fr); border: 1.2px solid var(--line); border-top: 0; }
+.ts .info div { padding: 3px 6px 4px; border-right: 1px solid var(--soft); border-bottom: 1px solid var(--soft); min-height: .36in; }
+.ts .info div:nth-child(4n) { border-right: 0; }
+.ts .info div:nth-last-child(-n+4) { border-bottom: 0; }
+.ts .info label { display: block; font-size: 6.4pt; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--mute); }
+.ts .info span { display: block; font-size: 9.5pt; padding-top: 2px; font-family: Arial, sans-serif; }
+.ts .sect { margin-top: 7px; font-size: 7pt; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; display: flex; align-items: center; gap: 6px; }
+.ts .sect::before { content: ""; width: 7px; height: 7px; background: var(--amber); display: inline-block; }
+.ts table { width: 100%; border-collapse: collapse; margin-top: 3px; table-layout: fixed; }
+.ts th, .ts td { border: 1px solid var(--line); padding: 0 4px; text-align: center; }
+.ts th { background: var(--ink); color: #fff; font-size: 6.6pt; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; line-height: 1.15; padding: 4px 3px; }
+.ts td { height: .285in; font-size: 9.5pt; font-family: Arial, sans-serif; }
+.ts td.day { text-align: left; font-weight: 700; background: var(--fill); font-family: "Segoe UI", Arial, sans-serif; font-size: 8.6pt; }
+.ts td.task { text-align: left; font-size: 8.6pt; }
+.ts .box { display: inline-grid; place-items: center; width: 10px; height: 10px; border: 1px solid var(--line); vertical-align: middle; font-size: 9px; line-height: 1; }
+.ts tr.tot td { height: .3in; font-weight: 400; background: var(--fill); }
+.ts tr.tot td.lbl { text-align: right; letter-spacing: .06em; font-size: 7.2pt; font-weight: 800; font-family: "Segoe UI", Arial, sans-serif; }
+.ts .bottom { display: grid; grid-template-columns: 2.85in 1fr; gap: .18in; margin-top: 8px; }
+.ts .notes { border: 1px solid var(--soft); padding: 5px 7px; font-size: 6.9pt; line-height: 1.45; color: #333; }
+.ts .notes h3 { font-size: 6.8pt; letter-spacing: .08em; text-transform: uppercase; margin: 0 0 2px; color: var(--ink); }
+.ts .notes ol { padding-left: 12px; margin: 0; }
+.ts .comments { margin-top: 5px; border-top: 1px solid var(--soft); padding-top: 3px; }
+.ts .comments p { margin: 2px 0 0; font-size: 8pt; min-height: .38in; border-bottom: 1px solid var(--soft); }
+.ts .sigs { display: grid; grid-template-columns: repeat(2, 1fr); gap: .18in; }
+.ts .sig { border: 1.2px solid var(--line); padding: 5px 7px 6px; display: flex; flex-direction: column; }
+.ts .sig h3 { font-size: 7pt; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; padding-bottom: 3px; border-bottom: 2px solid var(--amber); margin: 0 0 3px; }
+.ts .sig p { font-size: 6.4pt; color: var(--mute); line-height: 1.35; min-height: .3in; margin: 0; }
+.ts .ln { margin-top: 8px; border-bottom: 1px solid var(--line); height: .2in; font-size: 9.5pt; font-family: Arial, sans-serif; display: flex; align-items: flex-end; padding-left: 4px; }
+.ts .ln.big { height: .34in; }
+.ts .ln .script { font-family: 'Segoe Script', 'Brush Script MT', cursive; font-size: 18pt; color: #1a2a6c; line-height: 1; }
+.ts .lab { font-size: 6pt; text-transform: uppercase; letter-spacing: .06em; color: var(--mute); margin-top: 1px; }
+.ts footer { margin-top: 6px; display: flex; justify-content: space-between; font-size: 6.4pt; color: var(--mute); letter-spacing: .03em; }
+.ts footer b { color: var(--ink); }
+
+@media print {
+    body { background: #fff; }
+    .bar, .hint { display: none; }
+    .stage { overflow: visible; padding: 0; }
+    .paper { margin: 0; box-shadow: none; border-radius: 0; }
+    .paper--invoice { break-after: page; height: 11in; overflow: hidden; }
+    .paper--sheet { height: 8.5in; overflow: hidden; }
+    .paper--sheet + .paper--sheet { break-before: page; }
+}
