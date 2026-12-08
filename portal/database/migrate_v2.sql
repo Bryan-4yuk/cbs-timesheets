@@ -1,8 +1,9 @@
 -- =====================================================================
 -- CBS Timesheets — upgrade to v2 (December 2026)
 --
--- Adds, never removes. Safe to run once on the live database, which
--- already holds the v1 tables (schema.sql). Existing rows keep working:
+-- Adds, never removes. Safe to run on the live database, which
+-- already holds the v1 tables (schema.sql), and safe to run again:
+-- every step is skipped if it is already there. Existing rows keep working:
 -- every new column has a default or allows NULL.
 --
 -- HOW TO RUN (GoDaddy cPanel)
@@ -22,27 +23,27 @@
 SET NAMES utf8mb4;
 
 ALTER TABLE users
-    ADD COLUMN account_status ENUM('active','pending','declined')
+    ADD COLUMN IF NOT EXISTS account_status ENUM('active','pending','declined')
         NOT NULL DEFAULT 'active' AFTER is_active,
-    ADD COLUMN position VARCHAR(100) NULL AFTER phone,
-    ADD INDEX idx_users_status (account_status);
+    ADD COLUMN IF NOT EXISTS position VARCHAR(100) NULL AFTER phone,
+    ADD INDEX IF NOT EXISTS idx_users_status (account_status);
 
 ALTER TABLE clients
-    ADD COLUMN address          VARCHAR(255)  NULL AFTER phone,
-    ADD COLUMN hourly_rate      DECIMAL(8,2)  NULL AFTER address,
-    ADD COLUMN gst_rate         DECIMAL(5,2)  NOT NULL DEFAULT 5.00 AFTER hourly_rate,
-    ADD COLUMN next_invoice_no  INT           NOT NULL DEFAULT 1 AFTER gst_rate;
+    ADD COLUMN IF NOT EXISTS address          VARCHAR(255)  NULL AFTER phone,
+    ADD COLUMN IF NOT EXISTS hourly_rate      DECIMAL(8,2)  NULL AFTER address,
+    ADD COLUMN IF NOT EXISTS gst_rate         DECIMAL(5,2)  NOT NULL DEFAULT 5.00 AFTER hourly_rate,
+    ADD COLUMN IF NOT EXISTS next_invoice_no  INT           NOT NULL DEFAULT 1 AFTER gst_rate;
 
 ALTER TABLE projects
-    ADD COLUMN project_number        VARCHAR(50)  NULL AFTER project_name,
-    ADD COLUMN site_location         VARCHAR(150) NULL AFTER location_address,
-    ADD COLUMN position_title        VARCHAR(100) NULL AFTER site_location,
-    ADD COLUMN hourly_rate           DECIMAL(8,2) NULL AFTER position_title,
-    ADD COLUMN default_start         TIME         NULL AFTER hourly_rate,
-    ADD COLUMN default_end           TIME         NULL AFTER default_start,
-    ADD COLUMN default_break_minutes INT          NOT NULL DEFAULT 30 AFTER default_end,
+    ADD COLUMN IF NOT EXISTS project_number        VARCHAR(50)  NULL AFTER project_name,
+    ADD COLUMN IF NOT EXISTS site_location         VARCHAR(150) NULL AFTER location_address,
+    ADD COLUMN IF NOT EXISTS position_title        VARCHAR(100) NULL AFTER site_location,
+    ADD COLUMN IF NOT EXISTS hourly_rate           DECIMAL(8,2) NULL AFTER position_title,
+    ADD COLUMN IF NOT EXISTS default_start         TIME         NULL AFTER hourly_rate,
+    ADD COLUMN IF NOT EXISTS default_end           TIME         NULL AFTER default_start,
+    ADD COLUMN IF NOT EXISTS default_break_minutes INT          NOT NULL DEFAULT 30 AFTER default_end,
     -- 0 = Sunday … 6 = Saturday, comma separated
-    ADD COLUMN default_days          VARCHAR(20)  NOT NULL DEFAULT '0,1,2,3,4,5,6' AFTER default_break_minutes;
+    ADD COLUMN IF NOT EXISTS default_days          VARCHAR(20)  NOT NULL DEFAULT '0,1,2,3,4,5,6' AFTER default_break_minutes;
 
 CREATE TABLE IF NOT EXISTS invoices (
     id              INT AUTO_INCREMENT PRIMARY KEY,
